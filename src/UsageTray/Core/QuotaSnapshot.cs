@@ -3,6 +3,7 @@ namespace UsageTray.Core;
 public static class QuotaSources
 {
     public const string AntigravityLocal = "antigravity-local";
+    public const string AntigravityCliUsage = "antigravity-cli";
     public const string AntigravityStatusLine = "antigravity-statusline";
     public const string AntigravityManual = "antigravity-manual";
 }
@@ -23,7 +24,11 @@ public sealed record QuotaSnapshot(
 
     public bool IsManualCalibration => string.Equals(Source, QuotaSources.AntigravityManual, StringComparison.OrdinalIgnoreCase);
 
+    public bool IsCliUsageSync => string.Equals(Source, QuotaSources.AntigravityCliUsage, StringComparison.OrdinalIgnoreCase);
+
     public bool IsStatusLineSync => string.Equals(Source, QuotaSources.AntigravityStatusLine, StringComparison.OrdinalIgnoreCase);
+
+    public bool IsCliSync => IsCliUsageSync || IsStatusLineSync;
 
     public bool IsResetPassed(DateTimeOffset? now = null) =>
         ResetAt.HasValue && ResetAt.Value <= (now ?? DateTimeOffset.Now);
@@ -32,7 +37,7 @@ public sealed record QuotaSnapshot(
     {
         if (IsManualCalibration) return false;
         var at = now ?? DateTimeOffset.UtcNow;
-        if (IsStatusLineSync) return at - CapturedAt >= TimeSpan.FromHours(24);
+        if (IsCliSync) return at - CapturedAt >= TimeSpan.FromHours(24);
         return at - CapturedAt >= TimeSpan.FromMinutes(15);
     }
 

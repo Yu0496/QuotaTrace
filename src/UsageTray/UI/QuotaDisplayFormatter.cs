@@ -174,9 +174,10 @@ public static class QuotaDisplayFormatter
         var status = activeWeekly switch
         {
             { IsManualCalibration: true } => I18n.T("手动校准", "Manual calibration"),
+            { IsCliUsageSync: true } s when !s.IsStale() => I18n.T("CLI 自动同步", "CLI auto sync"),
             { IsStatusLineSync: true } => I18n.T("CLI 同步", "CLI sync"),
             { } s when !s.IsStale() => I18n.T("当前快照", "Active snapshot"),
-            _ => I18n.T("未自动同步（桌面端接口受限，可手动校准或通过 agy CLI 同步）", "Not auto-synced (Desktop API restricted; use manual calibration or agy CLI)")
+            _ => I18n.T("未自动同步（桌面端接口受限，可安装 agy CLI 自动同步或手动校准）", "Not auto-synced (Desktop API restricted; install agy CLI for auto sync or calibrate manually)")
         };
 
         var titlePrefix = I18n.T("Antigravity 额度与用量", "Antigravity Quota & Usage");
@@ -321,7 +322,7 @@ public static class QuotaDisplayFormatter
         {
             var srcLabel = snapshot.IsManualCalibration
                 ? I18n.T("手动校准 ", "Manual ")
-                : snapshot.IsStatusLineSync
+                : snapshot.IsCliSync
                     ? I18n.T("CLI 同步 ", "CLI Sync ")
                     : sampleLbl;
             return $"{ShortLabel(snapshot)} {FormatRemaining(snapshot)}（{srcLabel}{snapshot.CapturedAt.ToLocalTime():MM-dd HH:mm}{resetLbl}{FormatReset(snapshot)}）";
@@ -352,7 +353,9 @@ public static class QuotaDisplayFormatter
     }
 
     private static string FormatReset(QuotaSnapshot snapshot) =>
-        TimeFormatter.FormatResetWithRelative(snapshot.ResetAt, "yyyy-MM-dd HH:mm");
+        !snapshot.ResetAt.HasValue && snapshot.RemainingFraction >= 0.9999
+            ? I18n.T("未触发（满额）", "Idle (Full)")
+            : TimeFormatter.FormatResetWithRelative(snapshot.ResetAt, "yyyy-MM-dd HH:mm");
 
     private static string ShortLabel(QuotaSnapshot snapshot)
     {

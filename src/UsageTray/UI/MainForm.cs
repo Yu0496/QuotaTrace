@@ -586,7 +586,7 @@ public sealed class MainForm : Form
                 var rel = TimeFormatter.FormatRelativeFuture(resetAt);
                 var tag = snap?.IsManualCalibration == true
                     ? I18n.T("手动 · ", "Manual · ")
-                    : snap?.IsStatusLineSync == true
+                    : snap?.IsCliSync == true
                         ? "CLI · "
                         : string.Empty;
                 return I18n.Format($"{name}: {{0:MM-dd HH:mm}}~{{1:MM-dd HH:mm}}（{tag}{{2}}）", $"{name}: {{0:MM-dd HH:mm}}~{{1:MM-dd HH:mm}} ({tag}{{2}})",
@@ -737,7 +737,7 @@ public sealed class MainForm : Form
         {
             _status.Text = force ? I18n.T("正在全量读取用量数据…", "Performing full scan...") : I18n.T("正在增量读取用量数据…", "Reading incremental usage data...");
             _refreshButton.Enabled = false;
-            await _coordinator.RefreshAsync(force);
+            await _coordinator.RefreshAsync(force, forceQuotaRefresh: true);
             ApplyCurrentSelection();
         }
         catch (Exception exception)
@@ -1090,6 +1090,14 @@ public sealed class MainForm : Form
             _quotaStatusHintLabel.Text = I18n.Format(
                 "当前使用手动校准周期（校准于 {0:MM-dd HH:mm}）；Token 与金额仍自动统计。",
                 "Using manual calibration ({0:MM-dd HH:mm}); tokens & amounts update automatically.",
+                active.CapturedAt.ToLocalTime());
+        }
+        else if (active is { IsCliUsageSync: true } && !active.IsStale())
+        {
+            _quotaStatusHintLabel.ForeColor = Color.FromArgb(4, 120, 87);
+            _quotaStatusHintLabel.Text = I18n.Format(
+                "已通过官方 agy CLI 自动同步实时配额（{0:MM-dd HH:mm}）；也可随时手动校准。",
+                "Auto-synced via official agy CLI ({0:MM-dd HH:mm}); manual calibration is also available.",
                 active.CapturedAt.ToLocalTime());
         }
         else if (active is { IsStatusLineSync: true })

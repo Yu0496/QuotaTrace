@@ -35,6 +35,7 @@ public sealed class AntigravityPortDiscovery
                 Arguments = "-ano -p tcp",
                 UseShellExecute = false,
                 CreateNoWindow = true,
+                WindowStyle = ProcessWindowStyle.Hidden,
                 RedirectStandardOutput = true
             };
             using var proc = Process.Start(startInfo);

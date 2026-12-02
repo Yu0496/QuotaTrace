@@ -35,10 +35,10 @@ public sealed class RefreshCoordinator : IDisposable
         CurrentSnapshot = _aggregator.BuildSnapshot(DateRange.Today());
     }
 
-    public Task<DashboardSnapshot> RefreshAsync(bool forceFullScan = false, CancellationToken cancellationToken = default) =>
-        Task.Run(() => RefreshCoreAsync(forceFullScan, cancellationToken), cancellationToken);
+    public Task<DashboardSnapshot> RefreshAsync(bool forceFullScan = false, CancellationToken cancellationToken = default, bool forceQuotaRefresh = false) =>
+        Task.Run(() => RefreshCoreAsync(forceFullScan, forceQuotaRefresh, cancellationToken), cancellationToken);
 
-    private async Task<DashboardSnapshot> RefreshCoreAsync(bool forceFullScan, CancellationToken cancellationToken)
+    private async Task<DashboardSnapshot> RefreshCoreAsync(bool forceFullScan, bool forceQuotaRefresh, CancellationToken cancellationToken)
     {
         await _refreshLock.WaitAsync(cancellationToken);
         try
@@ -51,7 +51,7 @@ public sealed class RefreshCoordinator : IDisposable
 
                 try
                 {
-                    var result = await provider.RefreshAsync(new RefreshContext(_settings, _repository, _pricing, forceFullScan), cancellationToken);
+                    var result = await provider.RefreshAsync(new RefreshContext(_settings, _repository, _pricing, forceFullScan, forceQuotaRefresh), cancellationToken);
                     warnings.AddRange(result.Warnings);
                 }
                 catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
@@ -127,6 +127,8 @@ public sealed class RefreshCoordinator : IDisposable
             current.StartHidden = settings.StartHidden;
             current.EnableCodex = settings.EnableCodex;
             current.EnableAntigravity = settings.EnableAntigravity;
+            current.EnableAntigravityCliQuota = settings.EnableAntigravityCliQuota;
+            current.AntigravityCliIdlePollMinutes = settings.AntigravityCliIdlePollMinutes;
             current.Language = settings.Language;
             current.RefreshSeconds = settings.RefreshSeconds;
             current.DataRetentionDays = settings.DataRetentionDays;

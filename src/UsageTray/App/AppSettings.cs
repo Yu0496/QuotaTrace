@@ -9,6 +9,8 @@ public sealed class AppSettings
     public bool StartHidden { get; set; } = true;
     public bool EnableCodex { get; set; } = true;
     public bool EnableAntigravity { get; set; } = true;
+    public bool EnableAntigravityCliQuota { get; set; } = true;
+    public int AntigravityCliIdlePollMinutes { get; set; } = 30;
     public string Language { get; set; } = "auto";
     public int RefreshSeconds { get; set; } = 90;
     public int DataRetentionDays { get; set; } = 90;
@@ -40,6 +42,7 @@ public sealed class AppSettings
             _ => "auto"
         };
         RefreshSeconds = RefreshSeconds is 60 or 90 or 120 or 300 ? RefreshSeconds : 90;
+        AntigravityCliIdlePollMinutes = AntigravityCliIdlePollMinutes is 0 or 5 or 15 or 30 or 60 or 120 ? AntigravityCliIdlePollMinutes : 30;
         DataRetentionDays = Math.Clamp(DataRetentionDays, 7, 3650);
         ExtraCodexRoots = ExtraCodexRoots
             .Where(static p => !string.IsNullOrWhiteSpace(p))

@@ -44,7 +44,7 @@ public static class QuotaProjector
         var fullValue = Math.Max(cost.Value, Math.Round(cost.Value / (decimal)fraction, 2, MidpointRounding.AwayFromZero));
         var isStale = latest.IsStale(at);
         var note = latest.IsManualCalibration ? "按手动校准外推"
-            : latest.IsStatusLineSync ? "按 CLI 同步样本外推"
+            : latest.IsCliSync ? "按 CLI 同步样本外推"
             : isStale ? "快照待更新" : "仅本机样本外推";
         return new(fullValue, note);
     }

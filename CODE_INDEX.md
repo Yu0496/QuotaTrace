@@ -34,7 +34,7 @@ graph TD
 | 项目 / 目录 | 输出类型 | 核心职责 |
 | :--- | :--- | :--- |
 | [`src/UsageTray/`](src/UsageTray) | WinExe (WinForms) | 主应用程序，包含托盘交互、高 DPI 界面、数据解析、SQLite 存储、计价引擎与调度。 |
-| [`tests/UsageTray.Tests/`](tests/UsageTray.Tests) | Class Library (xUnit) | 单元与回归测试套件，涵盖计价、Protobuf 解码与损坏输入拒绝、Antigravity 令牌端口隔离、会话归一化、额度周期预估、Codex 周历史重构、抖动聚合与提前重置防分裂、分模型独立测算、锚点切片用量防丢失、跨设备断层样本过滤、周历史集成、GPT-6.2 Astra/Sol 与 GPT-6.1 Sol/Luna/Terra 及 Gemini 3.8 Flash N / Gemini 4 Hydrogen / Carbon / Neon / Orchestrator (Carbon/Argon) & Worker 规则及迁移去重、`PricingViewerForm` 高 DPI 防截断布局、Antigravity 取消 Argon 独立额度并入 Gemini 主池与废弃快照过滤清理、Pro/Ultra Carbon 变体完整支持、Antigravity `agy` CLI `statusLine` 被动同步与手动倒计时/日期校准全链路测试（220 项测试）。 |
+| [`tests/UsageTray.Tests/`](tests/UsageTray.Tests) | Class Library (xUnit) | 单元与回归测试套件，涵盖计价、Protobuf 解码与损坏输入拒绝、Antigravity 令牌端口隔离、会话归一化、额度周期预估、Codex 周历史重构、抖动聚合与提前重置防分裂、分模型独立测算、锚点切片用量防丢失、跨设备断层样本过滤、周历史集成、GPT-6.2 Astra/Sol 与 GPT-6.1 Sol/Luna/Terra 及 Gemini 3.8 Flash N / Gemini 4 Hydrogen / Carbon / Neon / Orchestrator (Carbon/Argon) & Worker 规则及迁移去重、`PricingViewerForm` 高 DPI 防截断布局、Antigravity 取消 Argon 独立额度并入 Gemini 主池与废弃快照过滤清理、Pro/Ultra Carbon 变体完整支持、官方 `agy usage --json` 自动抓取（含 `1970-01-01T00:00:00Z` 满额未触发哨兵处理、可配置空闲间隔/仅变动与重置触发、退避、手动刷新直连与无窗防闪窗环境变量注入）、`agy` CLI `statusLine` 被动同步与手动倒计时/日期校准全链路测试（228 项测试）。 |
 | [`tools/AntigravityStatusRecorder/`](tools/AntigravityStatusRecorder) | Exe (Console) | 独立控制台工具，读取官方 status-line stdin JSON 并记录到本地存储。 |
 | [`tools/CodexAudit/`](tools/CodexAudit) | Exe (Console) | 离线 Codex 审计与 CSV 导出工具。 |
 
@@ -50,7 +50,7 @@ graph TD
 | :--- | :--- | :--- |
 | [`I18n`](src/UsageTray/App/I18n.cs) | `src/UsageTray/App/I18n.cs` | 全局轻量强类型国际化模块，支持自动检测（`auto`）与中英文切换（`zh-CN`/`en-US`），提供动态语言切换事件。 |
 | [`AppPaths`](src/UsageTray/App/AppPaths.cs) | `src/UsageTray/App/AppPaths.cs` | 解析 `%LOCALAPPDATA%\UsageTray` 下的数据库、配置、价格与日志绝对路径。 |
-| [`AppSettings`](src/UsageTray/App/AppSettings.cs) | `src/UsageTray/App/AppSettings.cs` | 定义用户配置模型及 JSON 读写，包含 `EnableCodex`/`EnableAntigravity`、语言设置、全量扫描周期与窗口尺寸/列宽记忆。 |
+| [`AppSettings`](src/UsageTray/App/AppSettings.cs) | `src/UsageTray/App/AppSettings.cs` | 定义用户配置模型及 JSON 读写，包含 `EnableCodex`/`EnableAntigravity`/`EnableAntigravityCliQuota`/`AntigravityCliIdlePollMinutes`（默认 30 分钟，支持 0 关闭空闲轮询）、语言设置、全量扫描周期与窗口尺寸/列宽记忆。 |
 | [`SingleInstance`](src/UsageTray/App/SingleInstance.cs) | `src/UsageTray/App/SingleInstance.cs` | 基于系统互斥体（Mutex）确保进程单实例运行。 |
 | [`StartupManager`](src/UsageTray/App/StartupManager.cs) | `src/UsageTray/App/StartupManager.cs` | 读写 Windows 注册表 `Run` 键，实现开机自启并提供标准交付产物路径规范化与自动修正同步机制。 |
 | [`CodexMaintenanceCli`](src/UsageTray/App/CodexMaintenanceCli.cs) | `src/UsageTray/App/CodexMaintenanceCli.cs` | 命令行维护入口，支持数据库备份、全量重建与归一化诊断。 |
@@ -65,7 +65,7 @@ graph TD
 | [`TokenUsage`](src/UsageTray/Core/TokenUsage.cs) | `src/UsageTray/Core/TokenUsage.cs` | 记录 Input、CacheRead、CacheWrite、Output、ThinkingOutput、长上下文等 Token 明细。 |
 | [`UsageBucket`](src/UsageTray/Core/UsageBucket.cs) | `src/UsageTray/Core/UsageBucket.cs` | 聚合维度的核心用量桶（Provider/Model/Project/Date），承载 Token 统计与订阅参考金额计算。 |
 | `CodexQuotaPools` | `src/UsageTray/Core/CodexQuotaPools.cs` | 集中识别标准与 Reserve 模型池，供解析与周期查询复用。 |
-| [`QuotaSnapshot`](src/UsageTray/Core/QuotaSnapshot.cs) | `src/UsageTray/Core/QuotaSnapshot.cs` | 配额快照模型（含 `QuotaSources`：`antigravity-local`、`antigravity-statusline`、`antigravity-manual`），记录 5 小时与周配额比例、重置时间戳、过期状态（`IsResetPassed`）、来源语义（`IsManualCalibration`/`IsStatusLineSync`）、过期 5h 隐藏判定（`IsExpiredStaleAntigravityFiveHour`）及自适应陈旧判断（`IsStale`：手动校准不过期，CLI 同步 24 小时，桌面/历史快照 15 分钟）。 |
+| [`QuotaSnapshot`](src/UsageTray/Core/QuotaSnapshot.cs) | `src/UsageTray/Core/QuotaSnapshot.cs` | 配额快照模型（含 `QuotaSources`：`antigravity-local`、`antigravity-cli`、`antigravity-statusline`、`antigravity-manual`），记录 5 小时与周配额比例、重置时间戳、过期状态（`IsResetPassed`）、来源语义（`IsManualCalibration`/`IsCliUsageSync`/`IsStatusLineSync`/`IsCliSync`）、过期 5h 隐藏判定（`IsExpiredStaleAntigravityFiveHour`）及自适应陈旧判断（`IsStale`：手动校准不过期，CLI 自动/被动同步 24 小时且到期重置即失效，桌面/历史快照 15 分钟）。 |
 | [`TokenSpeedEstimate`](src/UsageTray/Core/TokenSpeedEstimate.cs) | `src/UsageTray/Core/TokenSpeedEstimate.cs` | 速率预估模型，记录未命中 Prefill、缓存读取与输出解码速度及样本数与格式化。 |
 
 | [`PricingRule`](src/UsageTray/Core/PricingRule.cs) | `src/UsageTray/Core/PricingRule.cs` | 单个模型的定价规则定义（输入、缓存读、缓存写、输出单价、长上下文阶梯及核验日期）。 |
@@ -101,15 +101,16 @@ graph TD
 
 | 类名 | 路径 | 核心职责 |
 | :--- | :--- | :--- |
-| [`AntigravityProvider`](src/UsageTray/Providers/Antigravity/AntigravityProvider.cs) | `src/UsageTray/Providers/Antigravity/AntigravityProvider.cs` | 统一驱动 Antigravity 历史解析、状态流记录、配额探测及已删除源清理；当桌面端隐藏 CSRF 令牌且已存在有效手动校准或 CLI 同步周快照时不产生误报警告，否则提示通过校准弹窗或主动使用 `agy` CLI 同步。 |
+| [`AntigravityProvider`](src/UsageTray/Providers/Antigravity/AntigravityProvider.cs) | `src/UsageTray/Providers/Antigravity/AntigravityProvider.cs` | 统一驱动 Antigravity 历史解析、配额探测及已删除源清理；优先尝试桌面端本地接口，桌面端隐藏 CSRF 令牌时自动回退至官方 `agy usage --json`（事件驱动：启动、新对话变动 60 秒后、窗口到期重置及手动刷新 15 秒后触发；空闲时段按 `AntigravityCliIdlePollMinutes` 节流或设为 0 完全关闭空闲轮询，失败 10 分钟退避），未安装或关闭 CLI 时无噪音兼容被动 `statusLine` 与手动校准。 |
+| [`AntigravityCliQuotaClient`](src/UsageTray/Providers/Antigravity/AntigravityCliQuotaClient.cs) | `src/UsageTray/Providers/Antigravity/AntigravityCliQuotaClient.cs` | 官方 `agy` CLI 额度抓取客户端（`IAntigravityCliQuotaClient`）；自动探测 `%LOCALAPPDATA%\agy\bin\agy.exe` 及用户/系统 `PATH`，注入 `AGY_CLI_DISABLE_AUTO_UPDATE=true` 阻断后台自更新子进程闪窗，静默无窗调用未修改官方子命令 `agy usage --json`（15 秒超时保护、UTF-8 编码、零 Token 消耗）并交由 `AntigravityQuotaParser.ParseCliUsageJson` 解析。 |
 | [`AntigravitySqliteHistoryParser`](src/UsageTray/Providers/Antigravity/AntigravitySqliteHistoryParser.cs) | `src/UsageTray/Providers/Antigravity/AntigravitySqliteHistoryParser.cs` | 从 `conversations/*.db` 读取 `gen_metadata` 与 `steps`，提取 Protobuf 结构化 Token 与时间戳；显示名缺少原始模型 ID 时按具体 Claude 版本与 Orchestrator/Worker 模式推断。 |
 | [`AntigravityProtobufReader`](src/UsageTray/Providers/Antigravity/AntigravityProtobufReader.cs) | `src/UsageTray/Providers/Antigravity/AntigravityProtobufReader.cs` | 基于 `ReadOnlySpan<byte>` 与 `ref struct` 的流式零分配 Protobuf Wire 解码器；拒绝无效 Varint、字段号及越界长度。 |
-| [`AntigravityQuotaParser`](src/UsageTray/Providers/Antigravity/AntigravityQuotaParser.cs) | `src/UsageTray/Providers/Antigravity/AntigravityQuotaParser.cs` | 解析 `RetrieveUserQuotaSummary` 嵌套结构及 `agy` CLI `statusLine` JSON `quota` 节点（兼容 `groups`、字典与数组形态），提取 Gemini 与 3P 配额池并过滤已下线的 Argon 与 `disabled` 项。 |
+| [`AntigravityQuotaParser`](src/UsageTray/Providers/Antigravity/AntigravityQuotaParser.cs) | `src/UsageTray/Providers/Antigravity/AntigravityQuotaParser.cs` | 解析 `RetrieveUserQuotaSummary` 嵌套结构、官方 `agy usage --json` 响应（`ParseCliUsageJson`）及 `agy` CLI `statusLine` JSON `quota` 节点，提取 Gemini 与 3P 配额池，过滤已下线的 Argon 与 `disabled` 项，并将 `1970-01-01T00:00:00Z` 零值哨兵识别为 `null`（满额未触发）。 |
 | [`AntigravityLocalApi`](src/UsageTray/Providers/Antigravity/AntigravityLocalApi.cs) | `src/UsageTray/Providers/Antigravity/AntigravityLocalApi.cs` | 与 loopback 本地 language_server 通信，发送 CSRF Token 获取实时配额。 |
 | [`AntigravityPortDiscovery`](src/UsageTray/Providers/Antigravity/AntigravityPortDiscovery.cs) | `src/UsageTray/Providers/Antigravity/AntigravityPortDiscovery.cs` | 基于进程 PID 探测 language_server 动态绑定的 HTTP/HTTPS 端口，不枚举无关 loopback 服务；Provider 将 CSRF Token 与同一进程的端口配对。 |
 | [`AntigravityQuotaEstimator`](src/UsageTray/Providers/Antigravity/AntigravityQuotaEstimator.cs) | `src/UsageTray/Providers/Antigravity/AntigravityQuotaEstimator.cs` | 提供 Antigravity 双池严格互斥匹配（Gemini / 3P，将 Carbon、Neon、Hydrogen 与原 Argon 系列统一归入 Gemini 主池并阻断遗留 Argon 快照混入）、全周期宏观基准外推（区分手动校准/CLI 同步外推注记）与常识物理下限防倒挂。 |
 | [`AntigravityProjectResolver`](src/UsageTray/Providers/Antigravity/AntigravityProjectResolver.cs) | `src/UsageTray/Providers/Antigravity/AntigravityProjectResolver.cs` | 从 summary 数据库与 trajectory blob 中解析项目物理根路径。 |
-| [`AntigravityStatusRecorder`](src/UsageTray/Providers/Antigravity/AntigravityStatusRecorder.cs) | `src/UsageTray/Providers/Antigravity/AntigravityStatusRecorder.cs` | 官方 status-line stdin 增量处理器；在启用历史 DB 优先回溯或无 `conversation_id` 时仍先提取并按 5 分钟/变动阈值节流写入 `antigravity-statusline` 配额快照（不主动静默启动 CLI）。 |
+| [`AntigravityStatusRecorder`](src/UsageTray/Providers/Antigravity/AntigravityStatusRecorder.cs) | `src/UsageTray/Providers/Antigravity/AntigravityStatusRecorder.cs` | 官方 status-line stdin 增量处理器（显式 UTF-8 读写，修复中文 Windows 乱码与节流期 stderr 噪音）；在启用历史 DB 优先回溯或无 `conversation_id` 时仍先提取并按 5 分钟/变动阈值节流写入 `antigravity-statusline` 配额快照。 |
 | [`AntigravityManualQuotaHelper`](src/UsageTray/Providers/Antigravity/AntigravityManualCalibration.cs) | `src/UsageTray/Providers/Antigravity/AntigravityManualCalibration.cs` | 手动额度校准计算与配置助手，支持按周倒计时（天/小时/分）与重置日期互相换算、校验并构建 `antigravity-manual` 周快照以及生成 `agy` CLI `statusLine` JSON 配置片段。 |
 
 #### 2.5.2 Codex 提供商 (`UsageTray.Providers.Codex`)
@@ -148,7 +149,7 @@ graph TD
 | [`QuotaSummaryControl`](src/UsageTray/UI/Controls/QuotaSummaryControl.cs) | `src/UsageTray/UI/Controls/QuotaSummaryControl.cs` | 复用的额度摘要自绘控件（主窗口额度 Tab 与悬浮窗共用；智能隐藏过期超 12 小时的历史 Antigravity 5h 残留快照，区分“手动校准”/“CLI 同步”/“待校准”徽标而不再误报红字“离线”，并在主窗口展开各模型独立测算分支树）。 |
 | [`CodexHistoryControl`](src/UsageTray/UI/Controls/CodexHistoryControl.cs) | `src/UsageTray/UI/Controls/CodexHistoryControl.cs` | 独立的 Codex 周历史主面板页面控件，展示过去数次区间的周额度（非固定 7 天动态判定、进行中/已重置状态高亮、标准 100% 基准额度变化 `100% → {minRem:P0}`、订阅参考金额、满额预估、第 9 列「模型独立测算」及 4 行底部明细面板）。 |
 | [`DailyBarChartControl`](src/UsageTray/UI/Controls/DailyBarChartControl.cs) | `src/UsageTray/UI/Controls/DailyBarChartControl.cs` | 自绘每日用量柱状图，支持动态 DPI 刻度与图例排版。 |
-| [`SettingsForm`](src/UsageTray/UI/SettingsForm.cs) | `src/UsageTray/UI/SettingsForm.cs` | 可缩放的设置窗口，包含常规配置、Antigravity 配额同步说明与按钮（手动校准与复制 `agy` CLI `statusLine` 配置）、模型价格查看/更新基准、软件关于与升级检查。 |
+| [`SettingsForm`](src/UsageTray/UI/SettingsForm.cs) | `src/UsageTray/UI/SettingsForm.cs` | 可缩放的设置窗口，包含常规配置、`EnableAntigravityCliQuota` 自动同步开关、Antigravity 配额同步说明与按钮（手动校准与复制 `agy` CLI `statusLine` 配置）、模型价格查看/更新基准、软件关于与升级检查。 |
 | [`PricingViewerForm`](src/UsageTray/UI/PricingViewerForm.cs) | `src/UsageTray/UI/PricingViewerForm.cs` | 独立模型价格查看窗口，采用 `AutoScaleMode.Dpi` 与动态字体测量防止高 DPI 截断，支持按提供商筛选、实时搜索及 4 位小数单价展示。 |
 | [`DateRangeDialog`](src/UsageTray/UI/DateRangeDialog.cs) | `src/UsageTray/UI/DateRangeDialog.cs` | 自定义起止日期选择对话框。 |
 | [`QuotaDisplayFormatter`](src/UsageTray/UI/QuotaDisplayFormatter.cs) | `src/UsageTray/UI/QuotaDisplayFormatter.cs` | 托盘紧凑单行 Tooltip 与弹窗文本格式化工具，自动折叠过期 5h 快照、优先显示 `AG 周 XX%` / `AG 待校准` 并区分手动校准/CLI 同步状态说明。 |

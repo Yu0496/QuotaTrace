@@ -8,6 +8,7 @@ namespace UsageTray.UI;
 public sealed class AntigravityManualQuotaDialog : Form
 {
     private readonly DateTimeOffset _now;
+    private readonly bool _hasFixedNow;
     private readonly PoolEditor _geminiEditor;
     private readonly PoolEditor _claudeEditor;
     private readonly Label _validationLabel;
@@ -18,6 +19,7 @@ public sealed class AntigravityManualQuotaDialog : Form
 
     public AntigravityManualQuotaDialog(IReadOnlyList<QuotaSnapshot>? existingQuotas = null, DateTimeOffset? now = null)
     {
+        _hasFixedNow = now.HasValue;
         _now = now ?? DateTimeOffset.Now;
 
         AutoScaleMode = AutoScaleMode.Dpi;
@@ -219,14 +221,15 @@ public sealed class AntigravityManualQuotaDialog : Form
         var list = new List<QuotaSnapshot>();
         try
         {
-            var captureNow = DateTimeOffset.UtcNow;
+            var effectiveNow = _hasFixedNow ? _now : DateTimeOffset.Now;
+            var captureNow = effectiveNow.ToUniversalTime();
             if (_geminiEditor.IsEnabled)
             {
-                list.Add(_geminiEditor.BuildSnapshot(_now, captureNow));
+                list.Add(_geminiEditor.BuildSnapshot(effectiveNow, captureNow));
             }
             if (_claudeEditor.IsEnabled)
             {
-                list.Add(_claudeEditor.BuildSnapshot(_now, captureNow));
+                list.Add(_claudeEditor.BuildSnapshot(effectiveNow, captureNow));
             }
         }
         catch (Exception ex)

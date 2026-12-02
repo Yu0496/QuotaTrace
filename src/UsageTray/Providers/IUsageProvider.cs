@@ -11,7 +11,8 @@ public sealed record RefreshContext(
     AppSettings Settings,
     UsageRepository Repository,
     PricingService Pricing,
-    bool ForceFullScan = false);
+    bool ForceFullScan = false,
+    bool ForceQuotaRefresh = false);
 
 public sealed record ProviderRefreshResult(
     IReadOnlyList<UsageBucket> Usage,

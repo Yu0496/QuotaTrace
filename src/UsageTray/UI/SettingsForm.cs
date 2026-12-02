@@ -13,7 +13,11 @@ public sealed class SettingsForm : Form
     private readonly ComboBox _languageCombo;
     private readonly CheckBox _enableCodex;
     private readonly CheckBox _enableAntigravity;
+    private readonly CheckBox _enableAntigravityCliQuota;
+    private readonly ComboBox _agCliIdlePollCombo;
     private readonly CheckBox _startup;
+
+    private static readonly int[] AgCliIdlePollMinuteValues = [0, 5, 15, 30, 60, 120];
     private readonly CheckBox _checkUpdates;
     private readonly NumericUpDown _refresh;
     private readonly NumericUpDown _retention;
@@ -76,6 +80,37 @@ public sealed class SettingsForm : Form
             AutoSize = true,
             Margin = new Padding(0, 4, 0, 8)
         };
+
+        _enableAntigravityCliQuota = new CheckBox
+        {
+            Text = I18n.T("自动调用官方 agy CLI（agy usage --json）同步 Antigravity 实时额度", "Auto-sync Antigravity quota via official agy CLI (agy usage --json)"),
+            Checked = settings.EnableAntigravityCliQuota,
+            AutoSize = true,
+            Margin = new Padding(0, 2, 0, 4)
+        };
+
+        var idleOptions = new[]
+        {
+            I18n.T("仅在有新对话 / 重置时（关闭空闲定时同步）", "On new usage / reset only (No idle polling)"),
+            I18n.T("每 5 分钟（高频）", "Every 5 minutes (High frequency)"),
+            I18n.T("每 15 分钟", "Every 15 minutes"),
+            I18n.T("每 30 分钟（推荐）", "Every 30 minutes (Recommended)"),
+            I18n.T("每 60 分钟", "Every 60 minutes"),
+            I18n.T("每 2 小时", "Every 2 hours")
+        };
+        var maxOptionWidth = idleOptions.Max(o => TextRenderer.MeasureText(o, Font).Width);
+        _agCliIdlePollCombo = new ComboBox
+        {
+            DropDownStyle = ComboBoxStyle.DropDownList,
+            Width = Math.Max(280, maxOptionWidth + 40),
+            Height = controlHeight,
+            Margin = new Padding(0, 2, 0, 4),
+            Enabled = settings.EnableAntigravityCliQuota
+        };
+        _agCliIdlePollCombo.Items.AddRange(idleOptions);
+        var idleIndex = Array.IndexOf(AgCliIdlePollMinuteValues, settings.AntigravityCliIdlePollMinutes);
+        _agCliIdlePollCombo.SelectedIndex = idleIndex >= 0 ? idleIndex : 3; // default 30 min
+        _enableAntigravityCliQuota.CheckedChanged += (_, _) => _agCliIdlePollCombo.Enabled = _enableAntigravityCliQuota.Checked;
 
         _startup = new CheckBox
         {
@@ -196,6 +231,17 @@ public sealed class SettingsForm : Form
             }
         };
 
+        var agCliIdlePanel = new FlowLayoutPanel
+        {
+            Dock = DockStyle.Top,
+            AutoSize = true,
+            FlowDirection = FlowDirection.LeftToRight,
+            WrapContents = true,
+            Margin = new Padding(18, 0, 0, 6)
+        };
+        agCliIdlePanel.Controls.Add(CreateLabel(I18n.T("无新对话时空闲同步间隔：", "Idle sync interval (no new chats):")));
+        agCliIdlePanel.Controls.Add(_agCliIdlePollCombo);
+
         var agSyncButtonsPanel = new FlowLayoutPanel
         {
             Dock = DockStyle.Top,
@@ -211,16 +257,17 @@ public sealed class SettingsForm : Form
         var agSyncNote = new Label
         {
             Text = I18n.T(
-                "• 机制变化：自 Antigravity v2.34.0 起桌面端隐藏了进程令牌，旧版不再显示“离线”，改为“待校准”。\r\n" +
-                "• 方案 1（被动 CLI 同步）：在 ~/.gemini/antigravity-cli/settings.json 配置 statusLine 调用本程序 --status-recorder。\r\n" +
-                "  仅在您主动开启 agy CLI 或触发 /usage 查询对话时顺便写入剩余额度，软件绝不后台静默启动 CLI。\r\n" +
-                "• 方案 2（手动临时校准）：可输入面板周倒计时（天/小时/分）或具体重置日期及当前剩余百分比。\r\n" +
-                "  校准后会据此识别当前周周期并结合本地对话 Token 消费外推满额基准；若未使用 CLI，建议周期变更时更新。",
-                "• Background: Since Antigravity v2.34.0, the desktop app hides process CSRF tokens; QuotaTrace now shows 'Pending' instead of misleading 'Offline'.\r\n" +
-                "• Method 1 (Passive CLI Sync): Configure statusLine in ~/.gemini/antigravity-cli/settings.json to pipe into --status-recorder.\r\n" +
-                "  Quota updates only when you proactively launch agy CLI or run /usage; QuotaTrace never spawns agy in the background.\r\n" +
-                "• Method 2 (Manual Calibration): Enter the weekly countdown (days/hours/minutes) or exact reset date plus remaining %.\r\n" +
-                "  Used to align the active weekly cycle and project full quota from local consumption until the next sync or reset."),
+                "• 机制变化：自 Antigravity v2.34.0 起桌面端隐藏了进程令牌，不再直接轮询桌面内网接口。\r\n" +
+                "• 方案 1（自动 agy CLI 同步，推荐）：勾选上方选项后，本程序自动调用未修改的官方 agy usage --json 子命令获取精准 5h/周额度\r\n" +
+                "  （零 Token 消耗、不创建对话；启动时、检测到新对话变动 60 秒后、窗口到期重置或手动刷新时自动同步，空闲时段按上方间隔低频保底或完全关闭）。\r\n" +
+                "• 方案 2（被动 statusLine 同步）：在 ~/.gemini/antigravity-cli/settings.json 配置 statusLine 调用本程序 --status-recorder，\r\n" +
+                "  在交互式使用 agy CLI 时实时同步额度。\r\n" +
+                "• 方案 3（手动临时校准）：未安装 agy CLI 时，可手动录入周倒计时（天/小时/分）或精确重置日期与当前剩余百分比。",
+                "• Background: Since Antigravity v2.34.0, the desktop app hides process CSRF tokens so local desktop polling is unavailable.\r\n" +
+                "• Method 1 (Auto agy CLI Sync, Recommended): When enabled above, QuotaTrace invokes the unmodified official `agy usage --json` subcommand\r\n" +
+                "  (zero token cost, no conversation created; syncs on startup, 60s after new chats, on window reset, or manual refresh; idle polling uses the interval above or can be disabled).\r\n" +
+                "• Method 2 (Passive statusLine Sync): Configure statusLine in ~/.gemini/antigravity-cli/settings.json to pipe into --status-recorder.\r\n" +
+                "• Method 3 (Manual Calibration): Enter the weekly countdown (days/hours/minutes) or exact reset date plus remaining % when agy CLI is unavailable."),
             AutoSize = true,
             MaximumSize = new Size(maxNoteWidth, 0),
             ForeColor = Color.FromArgb(71, 85, 105),
@@ -573,7 +620,7 @@ public sealed class SettingsForm : Form
         {
             Dock = DockStyle.Top,
             ColumnCount = 1,
-            RowCount = 24,
+            RowCount = 26,
             AutoSize = true,
             Margin = Padding.Empty,
             Padding = Padding.Empty,
@@ -588,21 +635,23 @@ public sealed class SettingsForm : Form
         mainPanel.RowStyles.Add(new RowStyle(SizeType.AutoSize)); // 6: extraLabel
         mainPanel.RowStyles.Add(new RowStyle(SizeType.Absolute, 85)); // 7: extraRoots
         mainPanel.RowStyles.Add(new RowStyle(SizeType.AutoSize)); // 8: agSyncTitle
-        mainPanel.RowStyles.Add(new RowStyle(SizeType.AutoSize)); // 9: agSyncButtonsPanel
-        mainPanel.RowStyles.Add(new RowStyle(SizeType.AutoSize)); // 10: agSyncNote
-        mainPanel.RowStyles.Add(new RowStyle(SizeType.AutoSize)); // 11: pricingTitle
-        mainPanel.RowStyles.Add(new RowStyle(SizeType.AutoSize)); // 12: pricingButtonsPanel
-        mainPanel.RowStyles.Add(new RowStyle(SizeType.AutoSize)); // 13: pricingNote
-        mainPanel.RowStyles.Add(new RowStyle(SizeType.AutoSize)); // 14: reviewNoteTitle
-        mainPanel.RowStyles.Add(new RowStyle(SizeType.AutoSize)); // 15: reviewNote
-        mainPanel.RowStyles.Add(new RowStyle(SizeType.AutoSize)); // 16: speedNoteTitle
-        mainPanel.RowStyles.Add(new RowStyle(SizeType.AutoSize)); // 17: speedNote
-        mainPanel.RowStyles.Add(new RowStyle(SizeType.AutoSize)); // 18: note
-        mainPanel.RowStyles.Add(new RowStyle(SizeType.AutoSize)); // 19: updateTitle
-        mainPanel.RowStyles.Add(new RowStyle(SizeType.AutoSize)); // 20: versionLabel
-        mainPanel.RowStyles.Add(new RowStyle(SizeType.AutoSize)); // 21: _checkUpdates
-        mainPanel.RowStyles.Add(new RowStyle(SizeType.AutoSize)); // 22: updateButtonsPanel
-        mainPanel.RowStyles.Add(new RowStyle(SizeType.AutoSize)); // 23: githubRepoLink
+        mainPanel.RowStyles.Add(new RowStyle(SizeType.AutoSize)); // 9: enableAntigravityCliQuota
+        mainPanel.RowStyles.Add(new RowStyle(SizeType.AutoSize)); // 10: agCliIdlePanel
+        mainPanel.RowStyles.Add(new RowStyle(SizeType.AutoSize)); // 11: agSyncButtonsPanel
+        mainPanel.RowStyles.Add(new RowStyle(SizeType.AutoSize)); // 12: agSyncNote
+        mainPanel.RowStyles.Add(new RowStyle(SizeType.AutoSize)); // 13: pricingTitle
+        mainPanel.RowStyles.Add(new RowStyle(SizeType.AutoSize)); // 14: pricingButtonsPanel
+        mainPanel.RowStyles.Add(new RowStyle(SizeType.AutoSize)); // 15: pricingNote
+        mainPanel.RowStyles.Add(new RowStyle(SizeType.AutoSize)); // 16: reviewNoteTitle
+        mainPanel.RowStyles.Add(new RowStyle(SizeType.AutoSize)); // 17: reviewNote
+        mainPanel.RowStyles.Add(new RowStyle(SizeType.AutoSize)); // 18: speedNoteTitle
+        mainPanel.RowStyles.Add(new RowStyle(SizeType.AutoSize)); // 19: speedNote
+        mainPanel.RowStyles.Add(new RowStyle(SizeType.AutoSize)); // 20: note
+        mainPanel.RowStyles.Add(new RowStyle(SizeType.AutoSize)); // 21: updateTitle
+        mainPanel.RowStyles.Add(new RowStyle(SizeType.AutoSize)); // 22: versionLabel
+        mainPanel.RowStyles.Add(new RowStyle(SizeType.AutoSize)); // 23: _checkUpdates
+        mainPanel.RowStyles.Add(new RowStyle(SizeType.AutoSize)); // 24: updateButtonsPanel
+        mainPanel.RowStyles.Add(new RowStyle(SizeType.AutoSize)); // 25: githubRepoLink
 
         mainPanel.Controls.Add(title, 0, 0);
         mainPanel.Controls.Add(CreateLabel(I18n.T("监测提供商 (至少开启一项)：", "Monitored Providers (Enable at least one):")), 0, 1);
@@ -613,21 +662,23 @@ public sealed class SettingsForm : Form
         mainPanel.Controls.Add(CreateLabel(I18n.T("额外 Codex sessions 目录（每行一个）：", "Extra Codex sessions directories (one per line):")), 0, 6);
         mainPanel.Controls.Add(_extraRoots, 0, 7);
         mainPanel.Controls.Add(agSyncTitle, 0, 8);
-        mainPanel.Controls.Add(agSyncButtonsPanel, 0, 9);
-        mainPanel.Controls.Add(agSyncNote, 0, 10);
-        mainPanel.Controls.Add(pricingTitle, 0, 11);
-        mainPanel.Controls.Add(pricingButtonsPanel, 0, 12);
-        mainPanel.Controls.Add(pricingNote, 0, 13);
-        mainPanel.Controls.Add(reviewNoteTitle, 0, 14);
-        mainPanel.Controls.Add(reviewNote, 0, 15);
-        mainPanel.Controls.Add(speedNoteTitle, 0, 16);
-        mainPanel.Controls.Add(speedNote, 0, 17);
-        mainPanel.Controls.Add(note, 0, 18);
-        mainPanel.Controls.Add(updateTitle, 0, 19);
-        mainPanel.Controls.Add(versionLabel, 0, 20);
-        mainPanel.Controls.Add(_checkUpdates, 0, 21);
-        mainPanel.Controls.Add(updateButtonsPanel, 0, 22);
-        mainPanel.Controls.Add(githubRepoLink, 0, 23);
+        mainPanel.Controls.Add(_enableAntigravityCliQuota, 0, 9);
+        mainPanel.Controls.Add(agCliIdlePanel, 0, 10);
+        mainPanel.Controls.Add(agSyncButtonsPanel, 0, 11);
+        mainPanel.Controls.Add(agSyncNote, 0, 12);
+        mainPanel.Controls.Add(pricingTitle, 0, 13);
+        mainPanel.Controls.Add(pricingButtonsPanel, 0, 14);
+        mainPanel.Controls.Add(pricingNote, 0, 15);
+        mainPanel.Controls.Add(reviewNoteTitle, 0, 16);
+        mainPanel.Controls.Add(reviewNote, 0, 17);
+        mainPanel.Controls.Add(speedNoteTitle, 0, 18);
+        mainPanel.Controls.Add(speedNote, 0, 19);
+        mainPanel.Controls.Add(note, 0, 20);
+        mainPanel.Controls.Add(updateTitle, 0, 21);
+        mainPanel.Controls.Add(versionLabel, 0, 22);
+        mainPanel.Controls.Add(_checkUpdates, 0, 23);
+        mainPanel.Controls.Add(updateButtonsPanel, 0, 24);
+        mainPanel.Controls.Add(githubRepoLink, 0, 25);
 
         contentPanel.Controls.Add(mainPanel);
 
@@ -692,6 +743,11 @@ public sealed class SettingsForm : Form
         var settings = _settingsStore.Load();
         settings.EnableCodex = _enableCodex.Checked;
         settings.EnableAntigravity = _enableAntigravity.Checked;
+        settings.EnableAntigravityCliQuota = _enableAntigravityCliQuota.Checked;
+        var selectedIdleIdx = _agCliIdlePollCombo.SelectedIndex;
+        settings.AntigravityCliIdlePollMinutes = selectedIdleIdx >= 0 && selectedIdleIdx < AgCliIdlePollMinuteValues.Length
+            ? AgCliIdlePollMinuteValues[selectedIdleIdx]
+            : 30;
         settings.Language = _languageCombo.SelectedIndex switch
         {
             1 => "zh-CN",

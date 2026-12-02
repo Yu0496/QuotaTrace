@@ -34,13 +34,45 @@ public sealed class AntigravityQuotaParser
             if (IsObsoleteArgonQuota(model, label)) continue;
             var window = JsonValueReader.FindString(item, "window_kind", "windowKind", "window", "kind") ?? "unknown";
             var resetText = JsonValueReader.FindString(item, "reset_time", "resetTime", "reset_at", "resetAt");
-            DateTimeOffset? reset = DateTimeOffset.TryParse(resetText, out var parsedReset) ? parsedReset : null;
+            var reset = ParseResetTime(resetText);
             snapshots.Add(new QuotaSnapshot(ProviderKind.Antigravity, capturedAt, model, label, remaining, reset, window, source, plan));
         }
 
         if (snapshots.Count == 0 && JsonValueReader.FindString(root, "status", "message") is { } message)
             warnings.Add($"Antigravity quota 没有可用项目：{message}");
         return new AntigravityQuotaResult(snapshots, source, plan, endpoint, warnings);
+    }
+
+    public AntigravityQuotaResult ParseCliUsageJson(
+        JsonElement root,
+        DateTimeOffset capturedAt,
+        string source = QuotaSources.AntigravityCliUsage,
+        string? endpoint = "agy usage --json")
+    {
+        var plan = JsonValueReader.FindString(root, "plan_tier", "planTier", "plan", "tier");
+        var status = JsonValueReader.FindString(root, "status");
+        if (!string.IsNullOrWhiteSpace(status) &&
+            !string.Equals(status, "SUCCESS", StringComparison.OrdinalIgnoreCase))
+        {
+            var err = JsonValueReader.FindString(root, "error", "message") ?? status;
+            return new AntigravityQuotaResult([], source, plan, endpoint, [$"agy usage 返回失败状态：{err}"]);
+        }
+
+        if (JsonValueReader.TryGetProperty(root, out var commandElement, "command") &&
+            commandElement.ValueKind == JsonValueKind.Object &&
+            JsonValueReader.TryGetProperty(commandElement, out var dataElement, "data") &&
+            dataElement.ValueKind == JsonValueKind.Object)
+        {
+            var parsed = Parse(dataElement, capturedAt, source, endpoint);
+            if (!string.IsNullOrWhiteSpace(plan) && string.IsNullOrWhiteSpace(parsed.PlanTier))
+            {
+                var withPlan = parsed.Snapshots.Select(s => s with { PlanTier = plan }).ToList();
+                return new AntigravityQuotaResult(withPlan, parsed.Source, plan, parsed.Endpoint, parsed.Warnings);
+            }
+            return parsed;
+        }
+
+        return Parse(root, capturedAt, source, endpoint);
     }
 
     public AntigravityQuotaResult ParseStatusLineQuota(
@@ -134,17 +166,12 @@ public sealed class AntigravityQuotaParser
             remaining = Math.Round(pct.Value / 100.0, 6);
         }
 
-        DateTimeOffset? reset = null;
         var resetText = JsonValueReader.FindString(bucket, "reset_time", "resetTime", "reset_at", "resetAt");
-        if (!string.IsNullOrWhiteSpace(resetText) &&
-            DateTimeOffset.TryParse(resetText, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out var parsedReset))
-        {
-            reset = parsedReset;
-        }
-        else
+        var reset = ParseResetTime(resetText);
+        if (!reset.HasValue)
         {
             var resetInSeconds = JsonValueReader.GetDouble(bucket, "reset_in_seconds", "resetInSeconds");
-            if (resetInSeconds.HasValue && resetInSeconds.Value >= 0)
+            if (resetInSeconds.HasValue && resetInSeconds.Value > 0)
             {
                 reset = capturedAt.AddSeconds(resetInSeconds.Value);
             }
@@ -266,7 +293,7 @@ public sealed class AntigravityQuotaParser
                             var bucketDisplayName = JsonValueReader.FindString(bucket, "display_name", "displayName", "name") ?? window;
                             if (IsObsoleteArgonQuota(bucketId, bucketDisplayName)) continue;
                             var resetText = JsonValueReader.FindString(bucket, "reset_time", "resetTime", "reset_at", "resetAt");
-                            DateTimeOffset? reset = DateTimeOffset.TryParse(resetText, out var parsedReset) ? parsedReset : null;
+                            var reset = ParseResetTime(resetText);
 
                             // 组合成易读且具有区分度的 Label
                             var isWeekly = window.Equals("weekly", StringComparison.OrdinalIgnoreCase) || bucketId.Contains("weekly", StringComparison.OrdinalIgnoreCase);
@@ -282,6 +309,24 @@ public sealed class AntigravityQuotaParser
             }
         }
         return foundAny;
+    }
+
+    internal static DateTimeOffset? ParseResetTime(string? resetText)
+    {
+        if (string.IsNullOrWhiteSpace(resetText)) return null;
+        if (!DateTimeOffset.TryParse(resetText, CultureInfo.InvariantCulture,
+                DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out var parsed))
+        {
+            return null;
+        }
+
+        // Antigravity CLI/backend emits 1970-01-01T00:00:00Z as a zero-value sentinel when a 5h window is 100% idle/untriggered.
+        if (parsed <= DateTimeOffset.UnixEpoch.AddDays(1))
+        {
+            return null;
+        }
+
+        return parsed;
     }
 
     private static bool IsObsoleteArgonQuota(params string?[] values) =>

@@ -384,7 +384,7 @@ public sealed class QuotaSummaryControl : UserControl
                         ? string.Empty
                         : matchingWeeklySnap?.IsManualCalibration == true
                             ? I18n.T("（手动校准）", " (Manual)")
-                            : matchingWeeklySnap?.IsStatusLineSync == true
+                            : matchingWeeklySnap?.IsCliSync == true
                                 ? I18n.T("（CLI 同步）", " (CLI Sync)")
                                 : isStale ? I18n.T("（待更新）", " (Pending Update)") : I18n.T("（仅本机样本）", " (Local Samples)");
 
@@ -534,6 +534,12 @@ public sealed class QuotaSummaryControl : UserControl
                 Color.FromArgb(239, 246, 255), Color.FromArgb(191, 219, 254), Color.FromArgb(29, 78, 216));
         }
 
+        if (activeWeekly.IsCliUsageSync && !activeWeekly.IsStale())
+        {
+            return (I18n.T("CLI 自动同步", "CLI Auto Sync"),
+                Color.FromArgb(236, 253, 245), Color.FromArgb(167, 243, 208), Color.FromArgb(4, 120, 87));
+        }
+
         if (activeWeekly.IsStatusLineSync)
         {
             return (I18n.T("CLI 同步", "CLI Sync"),
@@ -608,7 +614,7 @@ public sealed class QuotaSummaryControl : UserControl
             y += _regularFont.Height + 3;
             var detail = snapshot.IsManualCalibration
                 ? I18n.Format("手动校准 {0:MM-dd HH:mm} · 重置 {1}", "Manual {0:MM-dd HH:mm} · Reset {1}", snapshot.CapturedAt.ToLocalTime(), FormatReset(snapshot))
-                : snapshot.IsStatusLineSync
+                : snapshot.IsCliSync
                     ? I18n.Format("CLI 同步 {0:MM-dd HH:mm} · 重置 {1}", "CLI Sync {0:MM-dd HH:mm} · Reset {1}", snapshot.CapturedAt.ToLocalTime(), FormatReset(snapshot))
                     : I18n.Format("采样 {0:MM-dd HH:mm} · 重置 {1}", "Sampled {0:MM-dd HH:mm} · Reset {1}", snapshot.CapturedAt.ToLocalTime(), FormatReset(snapshot));
             g.DrawString(detail, _smallFont, detailBrush, x + 12, y);
@@ -662,7 +668,10 @@ public sealed class QuotaSummaryControl : UserControl
         return (text, color);
     }
 
-    private static string FormatReset(QuotaSnapshot snapshot) => TimeFormatter.FormatResetWithRelative(snapshot.ResetAt);
+    private static string FormatReset(QuotaSnapshot snapshot) =>
+        !snapshot.ResetAt.HasValue && snapshot.RemainingFraction >= 0.9999
+            ? I18n.T("未触发（满额）", "Idle (Full)")
+            : TimeFormatter.FormatResetWithRelative(snapshot.ResetAt);
 
     private static string LocalizeEstimateNote(string? note)
     {

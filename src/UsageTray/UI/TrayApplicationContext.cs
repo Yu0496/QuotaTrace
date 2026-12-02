@@ -105,7 +105,7 @@ public sealed class TrayApplicationContext : ApplicationContext
         };
 
         _openDashboardMenuItem = new ToolStripMenuItem(string.Empty, null, (_, _) => ShowMainForm());
-        _refreshNowMenuItem = new ToolStripMenuItem(string.Empty, null, async (_, _) => await RefreshAsync(false));
+        _refreshNowMenuItem = new ToolStripMenuItem(string.Empty, null, async (_, _) => await RefreshAsync(false, forceQuotaRefresh: true));
         _calibrateAntigravityMenuItem = new ToolStripMenuItem(string.Empty, null, (_, _) => CalibrateAntigravity());
         _quotaMenuItem = new ToolStripMenuItem(string.Empty) { Enabled = false };
         _pinQuotaMenuItem = new ToolStripMenuItem(string.Empty) { CheckOnClick = true };
@@ -182,9 +182,9 @@ public sealed class TrayApplicationContext : ApplicationContext
         UpdateTooltip(_lastSnapshot);
     }
 
-    private async Task RefreshAsync(bool force)
+    private async Task RefreshAsync(bool force, bool forceQuotaRefresh = false)
     {
-        try { await _coordinator.RefreshAsync(force); } catch { }
+        try { await _coordinator.RefreshAsync(force, forceQuotaRefresh: forceQuotaRefresh); } catch { }
     }
 
     private void ApplySnapshot(DashboardSnapshot snapshot)

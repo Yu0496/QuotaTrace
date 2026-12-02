@@ -49,9 +49,10 @@ public sealed class AntigravityProcessDiscovery
             var startInfo = new ProcessStartInfo
             {
                 FileName = powershell,
-                Arguments = $"-NoLogo -NoProfile -NonInteractive -Command \"(Get-CimInstance Win32_Process -Filter 'ProcessId = {processId}').CommandLine\"",
+                Arguments = $"-NoLogo -NoProfile -NonInteractive -WindowStyle Hidden -Command \"(Get-CimInstance Win32_Process -Filter 'ProcessId = {processId}').CommandLine\"",
                 UseShellExecute = false,
                 CreateNoWindow = true,
+                WindowStyle = ProcessWindowStyle.Hidden,
                 RedirectStandardOutput = true,
                 RedirectStandardError = true
             };

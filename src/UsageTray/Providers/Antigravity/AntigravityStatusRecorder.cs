@@ -24,12 +24,14 @@ public sealed class AntigravityStatusRecorder
     public StatusRecorderResult Record(JsonElement payload, DateTimeOffset? receivedAt = null)
     {
         var now = (receivedAt ?? DateTimeOffset.Now).ToUniversalTime();
-        var quotasRecorded = RecordStatusLineQuotas(payload, now);
+        var (quotasRecorded, quotasParsed) = RecordStatusLineQuotas(payload, now);
 
         if (string.Equals(_repository.GetFlag("antigravity_history_tokens"), "1", StringComparison.Ordinal))
             return quotasRecorded > 0
                 ? new StatusRecorderResult(true, null, null, false, quotasRecorded)
-                : new StatusRecorderResult(false, null, "已发现可回溯的 Antigravity 历史 token，按来源优先级跳过 status-line 写入。", false);
+                : quotasParsed > 0
+                    ? new StatusRecorderResult(false, null, null, false, 0)
+                    : new StatusRecorderResult(false, null, "已发现可回溯的 Antigravity 历史 token，按来源优先级跳过 status-line 写入。", false);
 
         var conversationId = JsonValueReader.FindConversationId(payload);
         if (string.IsNullOrWhiteSpace(conversationId))
@@ -100,10 +102,10 @@ public sealed class AntigravityStatusRecorder
         return new StatusRecorderResult(true, usageEvent, null, counterReset, quotasRecorded);
     }
 
-    private int RecordStatusLineQuotas(JsonElement payload, DateTimeOffset now)
+    private (int RecordedCount, int ParsedCount) RecordStatusLineQuotas(JsonElement payload, DateTimeOffset now)
     {
         var parsed = new AntigravityQuotaParser().ParseStatusLineQuota(payload, now, QuotaSources.AntigravityStatusLine);
-        if (parsed.Snapshots.Count == 0) return 0;
+        if (parsed.Snapshots.Count == 0) return (0, 0);
 
         var existing = _repository.GetLatestQuotas(ProviderKind.Antigravity);
         var toWrite = new List<QuotaSnapshot>();
@@ -124,7 +126,7 @@ public sealed class AntigravityStatusRecorder
         {
             _repository.AddQuotaSnapshots(toWrite);
         }
-        return toWrite.Count;
+        return (toWrite.Count, parsed.Snapshots.Count);
     }
 
     private static bool ShouldWriteStatusLineQuota(QuotaSnapshot prev, QuotaSnapshot curr, DateTimeOffset now)
@@ -158,33 +160,42 @@ public static class AntigravityStatusRecorderCli
 {
     public static async Task<int> RunAsync(string[] args)
     {
+        var utf8NoBom = new UTF8Encoding(false);
+        using var stdout = new StreamWriter(Console.OpenStandardOutput(), utf8NoBom) { AutoFlush = true };
+        using var stderr = new StreamWriter(Console.OpenStandardError(), utf8NoBom) { AutoFlush = true };
+
         AppPaths.EnsureDirectories();
         var settingsStore = new AppSettingsStore(AppPaths.SettingsPath);
         var settings = settingsStore.Load();
         using var database = new UsageDatabase(AppPaths.DatabasePath);
         var repository = new UsageRepository(database);
         var recorder = new AntigravityStatusRecorder(repository, settings);
-        var input = await Console.In.ReadToEndAsync();
+
+        string input;
+        using (var reader = new StreamReader(Console.OpenStandardInput(), utf8NoBom, detectEncodingFromByteOrderMarks: true, leaveOpen: true))
+        {
+            input = await reader.ReadToEndAsync();
+        }
         if (string.IsNullOrWhiteSpace(input)) return 0;
         try
         {
             using var document = JsonDocument.Parse(input);
             var result = recorder.Record(document.RootElement);
-            if (!string.IsNullOrWhiteSpace(result.Warning)) Console.Error.WriteLine(result.Warning);
+            if (!string.IsNullOrWhiteSpace(result.Warning)) await stderr.WriteLineAsync(result.Warning);
             if (result.Event is not null)
             {
                 var model = result.Event.Bucket.ModelId ?? "Unknown";
-                Console.Write($"AG {model}");
+                await stdout.WriteAsync($"AG {model}");
             }
             else if (result.QuotasRecorded > 0)
             {
-                Console.Write("QT ✓");
+                await stdout.WriteAsync("QT ✓");
             }
             return 0;
         }
         catch (JsonException)
         {
-            Console.Error.WriteLine("无效的 Antigravity status-line JSON。");
+            await stderr.WriteLineAsync("无效的 Antigravity status-line JSON。");
             return 2;
         }
     }
